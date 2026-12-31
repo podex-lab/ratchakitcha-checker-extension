@@ -226,12 +226,15 @@ function injectedReadResult(juristicId) {
   const totalMatch = arabicBody.match(/จาก\s*[“"']?([\d,]+)[”"']?\s*รายการ/);
   const noDataMatch = /ไม่พบข้อมูล|ไม่พบรายการ|แสดงข้อมูล\s*0\s*-\s*0/.test(arabicBody);
 
-  // Confirm DOM has updated to this specific juristic ID
-  if (!displayedQuery.includes(juristicId)) {
-    // If the input box has the current ID and page explicitly says ไม่พบข้อมูล without repeating query
+  const digitsOnly = (s) => toArabic(s || '').replace(/\D/g, '');
+  const targetDigits = digitsOnly(juristicId);
+  const displayedDigits = digitsOnly(displayedQuery);
+
+  // Confirm DOM has updated to this specific ID (works with or without hyphens/Thai digits)
+  if (!displayedDigits || !displayedDigits.includes(targetDigits)) {
     const input = document.querySelector('input[placeholder*="กรอกข้อมูล"]');
-    const inputVal = toArabic(input?.value || '').trim();
-    if (!(noDataMatch && inputVal === juristicId)) {
+    const inputDigits = digitsOnly(input?.value || '');
+    if (!(noDataMatch && inputDigits === targetDigits)) {
       return { ready: false, cloudflare: false };
     }
   }
@@ -426,6 +429,27 @@ async function runQueueLoop() {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
+    if (msg.type === 'OPEN_SITE') {
+      const existing = await findRatchakitchaTab();
+      if (existing) {
+        await chrome.tabs.update(existing.id, { active: true });
+        if (existing.windowId) {
+          await chrome.windows.update(existing.windowId, { focused: true }).catch(() => {});
+        }
+        sendResponse({ ok: true, tabId: existing.id });
+      } else {
+        const created = await chrome.tabs.create({ url: BASE_URL });
+        sendResponse({ ok: true, tabId: created.id });
+      }
+      return;
+    }
+
+    if (msg.type === 'CHECK_SITE_TAB') {
+      const existing = await findRatchakitchaTab();
+      sendResponse({ open: Boolean(existing), tabId: existing?.id || null });
+      return;
+    }
+
     if (msg.type === 'START') {
       const tab = await findRatchakitchaTab();
       if (!tab) {

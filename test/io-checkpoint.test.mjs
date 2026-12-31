@@ -94,9 +94,11 @@ test('buildEnrichedRows and writeOutputTable produce clean 4-column CSV & XLSX',
   }
 });
 
-test('extension utils parse plain ID list and build simple CSV', () => {
-  const ids = parsePlainIdList('0105546083874\n9999999999999, 0105546083874\n105546083874\nheader_text');
-  assert.deepEqual(ids, ['0105546083874', '9999999999999']);
+test('extension utils parse plain ID list including Thai dashed format and build simple CSV', () => {
+  const ids = parsePlainIdList(
+    '0105546083874\n๕-๔๘๐๘-๙๐๐๐๑-๔๒-๙\n5-4808-90001-42-9\n9999999999999, 0105546083874\n105546083874\nลูกหนี้ ๕–๔๘๐๘–๙๐๐๐๑–๔๒–๙\nheader_text'
+  );
+  assert.deepEqual(ids, ['0105546083874', '5-4808-90001-42-9', '9999999999999']);
 
   const csv = buildSimpleCsv([
     {

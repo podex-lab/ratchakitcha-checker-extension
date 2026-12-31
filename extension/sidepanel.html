@@ -156,6 +156,29 @@
         color: #b45309;
         font-weight: 600;
       }
+      .site-alert {
+        display: none;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #eff6ff;
+        border: 1px solid #93c5fd;
+        color: #1e3a8a;
+        margin-bottom: 10px;
+        line-height: 1.45;
+      }
+      .site-alert a {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 6px 10px;
+        background: #1d4ed8;
+        color: #fff;
+        border-radius: 6px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .site-alert a:hover {
+        background: #1e40af;
+      }
       .table-wrap {
         max-height: 280px;
         overflow-y: auto;
@@ -169,15 +192,20 @@
   <body>
     <h1>Ratchakitcha Checker</h1>
     <p class="sub">
-      เปิดหน้า <b>ratchakitcha.soc.go.th</b> ในแท็บนี้ก่อน แล้วใส่ไฟล์ CSV (เลขนิติบุคคลเรียงลงมาได้เลย ไม่ต้องมีหัวตาราง)
+      เปิดหน้า <a href="https://ratchakitcha.soc.go.th/" id="inlineOpenSite">ratchakitcha.soc.go.th</a> ก่อน แล้วใส่ไฟล์ CSV หรือวางเลข (รองรับทั้ง <code>0105546083874</code> และ <code>๕-๔๘๐๘-๙๐๐๐๑-๔๒-๙</code>)
     </p>
+
+    <div id="siteAlert" class="site-alert">
+      <div>ยังไม่ได้เปิดหน้าเว็บ <b>ratchakitcha.soc.go.th</b></div>
+      <a href="https://ratchakitcha.soc.go.th/" id="btnOpenSite">เปิดหน้าเว็บ ratchakitcha.soc.go.th ↗</a>
+    </div>
 
     <div class="card">
       <label for="csvFile">1. เลือกไฟล์ CSV (หรือวางเลขต่อกันด้านล่าง)</label>
       <input type="file" id="csvFile" accept=".csv,.txt" />
       <textarea
         id="idInput"
-        placeholder="0105546083874&#10;9999999999999"
+        placeholder="0105546083874&#10;๕-๔๘๐๘-๙๐๐๐๑-๔๒-๙&#10;9999999999999"
       ></textarea>
       <div class="row">
         <span style="font-size: 12px; color: var(--muted)">หน่วงเวลา (วิ):</span>

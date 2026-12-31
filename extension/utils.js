@@ -10,39 +10,82 @@ export function thaiDigitsToArabic(text) {
 }
 
 /**
- * Parse a plain CSV / newline / comma-separated list of juristic person IDs.
+ * Normalize Unicode dashes and invisible characters before parsing IDs.
+ */
+function sanitizeRawText(text) {
+  return thaiDigitsToArabic(text)
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-');
+}
+
+/**
+ * Normalize a single candidate string into a searchable ID (13 digits, preserving
+ * standard hyphen format like 5-4808-90001-42-9 if the input had hyphens).
+ */
+function normalizeCandidate(candidate) {
+  const trimmed = String(candidate || '')
+    .trim()
+    .replace(/^["']+/, '')
+    .replace(/["']+$/, '')
+    .trim();
+
+  if (!trimmed) return null;
+
+  const hasDash = trimmed.includes('-');
+  const digits = trimmed.replace(/[\s\-_]/g, '');
+
+  if (/^\d{13}$/.test(digits)) {
+    const value = hasDash ? trimmed.replace(/\s+/g, '') : digits;
+    return { key: digits, value };
+  }
+
+  if (!hasDash && /^\d{12}$/.test(digits)) {
+    const padded = `0${digits}`;
+    return { key: padded, value: padded };
+  }
+
+  return null;
+}
+
+/**
+ * Parse a plain CSV / newline / comma-separated list of 13-digit IDs.
+ * Supports:
+ * - Thai or Arabic digits (e.g. 0105546083874, ๐๑๐๕๕๔๖๐๘๓๘๗๔)
+ * - Dashed Thai/Arabic formats (e.g. ๕-๔๘๐๘-๙๐๐๐๑-๔๒-๙, 5-4808-90001-42-9)
+ * - 12-digit numbers missing leading zero from Excel
+ * - Text lines containing embedded 13-digit IDs
  * Works with or without a header row.
  */
 export function parsePlainIdList(rawText) {
-  const clean = String(rawText || '').replace(/^\uFEFF/, '');
+  const clean = sanitizeRawText(rawText || '');
   const lines = clean.split(/\r?\n/);
-  const seen = new Set();
+  const seenKeys = new Set();
   const ids = [];
 
+  const pushUnique = (parsed) => {
+    if (!parsed) return;
+    if (!seenKeys.has(parsed.key)) {
+      seenKeys.add(parsed.key);
+      ids.push(parsed.value);
+    }
+  };
+
   for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
+    const trimmedLine = line.trim();
+    if (!trimmedLine) continue;
 
-    // Split by comma/tab/semicolon in case user has multiple columns or comma-separated IDs
-    const cells = trimmed.split(/[,;\t]+/);
+    const cells = trimmedLine.split(/[,;\t]+/);
     for (const cell of cells) {
-      const normalized = thaiDigitsToArabic(cell)
-        .trim()
-        .replace(/^["']+/, '')
-        .replace(/["']+$/, '')
-        .replace(/[\s\-–—_]/g, '');
+      const direct = normalizeCandidate(cell);
+      if (direct) {
+        pushUnique(direct);
+        continue;
+      }
 
-      if (/^\d{13}$/.test(normalized)) {
-        if (!seen.has(normalized)) {
-          seen.add(normalized);
-          ids.push(normalized);
-        }
-      } else if (/^\d{12}$/.test(normalized)) {
-        const padded = `0${normalized}`;
-        if (!seen.has(padded)) {
-          seen.add(padded);
-          ids.push(padded);
-        }
+      // Fallback: extract embedded 13-digit IDs (with optional dashes/spaces) from surrounding text
+      const embeddedMatches = cell.matchAll(/(?<!\d)(\d(?:[\s-]*\d){12})(?!\d)/g);
+      for (const m of embeddedMatches) {
+        pushUnique(normalizeCandidate(m[1]));
       }
     }
   }

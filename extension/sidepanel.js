@@ -12,6 +12,9 @@ const btnPause = document.getElementById('btnPause');
 const btnReset = document.getElementById('btnReset');
 const btnExport = document.getElementById('btnExport');
 const statusBox = document.getElementById('statusBox');
+const siteAlert = document.getElementById('siteAlert');
+const btnOpenSite = document.getElementById('btnOpenSite');
+const inlineOpenSite = document.getElementById('inlineOpenSite');
 const statDone = document.getElementById('statDone');
 const statTotal = document.getElementById('statTotal');
 const statFound = document.getElementById('statFound');
@@ -37,14 +40,35 @@ csvFile.addEventListener('change', async (e) => {
 
 idInput.addEventListener('input', updateInputCount);
 
+async function refreshSiteBanner() {
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'CHECK_SITE_TAB' });
+    siteAlert.style.display = res?.open ? 'none' : 'block';
+  } catch {
+    siteAlert.style.display = 'block';
+  }
+}
+
+async function handleOpenSiteClick(e) {
+  e.preventDefault();
+  await chrome.runtime.sendMessage({ type: 'OPEN_SITE' });
+  setTimeout(refreshSiteBanner, 400);
+}
+
+btnOpenSite.addEventListener('click', handleOpenSiteClick);
+inlineOpenSite.addEventListener('click', handleOpenSiteClick);
+
 btnStart.addEventListener('click', async () => {
   const ids = updateInputCount();
   if (ids.length === 0) {
-    statusBox.textContent = 'ไม่พบเลขนิติบุคคล 13 หลัก กรุณาเลือกไฟล์ CSV หรือวางเลขก่อนครับ';
+    statusBox.textContent = 'ไม่พบเลข 13 หลัก กรุณาเลือกไฟล์ CSV หรือวางเลขก่อนครับ';
     return;
   }
   const delayMs = Math.max(1500, Math.round((Number(delaySec.value) || 3.5) * 1000));
-  await chrome.runtime.sendMessage({ type: 'START', ids, delayMs });
+  const res = await chrome.runtime.sendMessage({ type: 'START', ids, delayMs });
+  if (!res?.ok) {
+    refreshSiteBanner();
+  }
 });
 
 btnResume.addEventListener('click', async () => {
@@ -134,7 +158,13 @@ async function init() {
   if (data[STATE_KEY]) {
     render(data[STATE_KEY]);
   }
+  await refreshSiteBanner();
 }
+
+chrome.tabs?.onUpdated?.addListener(() => refreshSiteBanner());
+chrome.tabs?.onRemoved?.addListener(() => refreshSiteBanner());
+chrome.tabs?.onCreated?.addListener(() => refreshSiteBanner());
+chrome.tabs?.onActivated?.addListener(() => refreshSiteBanner());
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[STATE_KEY]?.newValue) {

@@ -34,8 +34,9 @@ export function normalizeJuristicId(raw, { padLeadingZero = true } = {}) {
   }
 
   const cleaned = thaiDigitsToArabic(original)
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/^'+/, '')
-    .replace(/[\s\-–—_.,]/g, '');
+    .replace(/[\s\-–—\u2010-\u2015\u2212_.,]/g, '');
 
   if (/^\d{13}$/.test(cleaned)) {
     return { valid: true, normalized: cleaned, original, padded: false, reason: null };
