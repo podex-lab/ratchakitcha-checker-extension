@@ -45,7 +45,40 @@ export function detectIdColumn(headers, rows) {
 }
 
 /**
- * Read input CSV or Excel (.xlsx/.xls) file into row objects.
+ * Check if a raw CSV/TXT file is a plain list of IDs without a header row
+ * (e.g. first non-empty token is already a 12-13 digit juristic ID).
+ */
+function parseHeaderlessCsvIfApplicable(csvText) {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return null;
+
+  const firstTokens = lines[0].split(/[,;\t]+/).map((s) => s.trim()).filter(Boolean);
+  const firstIsId = firstTokens.length > 0 && firstTokens.every((tok) => normalizeJuristicId(tok).valid);
+  if (!firstIsId) return null;
+
+  const rows = [];
+  for (const line of lines) {
+    const tokens = line.split(/[,;\t]+/).map((s) => s.trim()).filter(Boolean);
+    for (const tok of tokens) {
+      rows.push({ เลขนิติบุคคล: tok });
+    }
+  }
+
+  return {
+    sheetName: 'CSV',
+    headers: ['เลขนิติบุคคล'],
+    idColumn: 'เลขนิติบุคคล',
+    rows,
+  };
+}
+
+/**
+ * Read input CSV/TXT or Excel (.xlsx/.xls) file into row objects.
+ * Supports both plain headerless lists of IDs and tabular files with headers.
  */
 export function readInputTable(inputPath, { sheetName = null, columnName = null } = {}) {
   if (!fs.existsSync(inputPath)) {
@@ -55,8 +88,12 @@ export function readInputTable(inputPath, { sheetName = null, columnName = null 
   const ext = path.extname(inputPath).toLowerCase();
   let workbook;
 
-  if (ext === '.csv') {
+  if (ext === '.csv' || ext === '.txt') {
     const csvText = fs.readFileSync(inputPath, 'utf8').replace(/^\uFEFF/, '');
+    if (!columnName) {
+      const plain = parseHeaderlessCsvIfApplicable(csvText);
+      if (plain) return plain;
+    }
     workbook = XLSX.read(csvText, { type: 'string', raw: true });
   } else {
     workbook = XLSX.readFile(inputPath, { raw: false, codepage: 65001 });
@@ -102,23 +139,10 @@ export function readInputTable(inputPath, { sheetName = null, columnName = null 
   };
 }
 
-export const RESULT_COLUMNS = [
-  'rkj_juristic_id_normalized',
-  'rkj_status',
-  'rkj_bankruptcy_flag',
-  'rkj_category_summary',
-  'rkj_total_matches',
-  'rkj_latest_title',
-  'rkj_latest_date',
-  'rkj_latest_ref',
-  'rkj_latest_pdf_url',
-  'rkj_all_pdf_urls',
-  'rkj_checked_at',
-  'rkj_error',
-];
+export const SIMPLE_OUTPUT_COLUMNS = ['เลขนิติบุคคล', 'ผลตรวจ', 'ชื่อประกาศ', 'ลิงก์'];
 
 /**
- * Merge input rows with lookup results keyed by normalized 13-digit juristic ID.
+ * Build simple 4-column output rows: เลขนิติบุคคล, ผลตรวจ (พบ/ไม่พบ/ผิดพลาด), ชื่อประกาศ, ลิงก์
  */
 export function buildEnrichedRows(rows, idColumn, resultsById) {
   return rows.map((row) => {
@@ -126,55 +150,31 @@ export function buildEnrichedRows(rows, idColumn, resultsById) {
 
     if (!norm.valid) {
       return {
-        ...row,
-        rkj_juristic_id_normalized: norm.normalized,
-        rkj_status: 'INVALID_ID',
-        rkj_bankruptcy_flag: 'UNKNOWN',
-        rkj_category_summary: '',
-        rkj_total_matches: '',
-        rkj_latest_title: '',
-        rkj_latest_date: '',
-        rkj_latest_ref: '',
-        rkj_latest_pdf_url: '',
-        rkj_all_pdf_urls: '',
-        rkj_checked_at: '',
-        rkj_error: norm.reason || 'INVALID_ID',
+        เลขนิติบุคคล: norm.original || norm.normalized,
+        ผลตรวจ: 'เลขไม่ถูกต้อง',
+        ชื่อประกาศ: '',
+        ลิงก์: '',
       };
     }
 
     const res = resultsById[norm.normalized];
     if (!res) {
       return {
-        ...row,
-        rkj_juristic_id_normalized: norm.normalized,
-        rkj_status: 'PENDING',
-        rkj_bankruptcy_flag: '',
-        rkj_category_summary: '',
-        rkj_total_matches: '',
-        rkj_latest_title: '',
-        rkj_latest_date: '',
-        rkj_latest_ref: '',
-        rkj_latest_pdf_url: '',
-        rkj_all_pdf_urls: '',
-        rkj_checked_at: '',
-        rkj_error: '',
+        เลขนิติบุคคล: norm.normalized,
+        ผลตรวจ: 'ยังไม่ตรวจ',
+        ชื่อประกาศ: '',
+        ลิงก์: '',
       };
     }
 
+    const resultLabel =
+      res.status === 'FOUND' ? 'พบ' : res.status === 'NOT_FOUND' ? 'ไม่พบ' : 'ผิดพลาด';
+
     return {
-      ...row,
-      rkj_juristic_id_normalized: norm.normalized,
-      rkj_status: res.status || '',
-      rkj_bankruptcy_flag: res.bankruptcyFlag || '',
-      rkj_category_summary: Array.isArray(res.categories) ? res.categories.join('; ') : '',
-      rkj_total_matches: res.totalMatches ?? '',
-      rkj_latest_title: res.latestTitle || '',
-      rkj_latest_date: res.latestDate || '',
-      rkj_latest_ref: res.latestRef || '',
-      rkj_latest_pdf_url: res.latestPdfUrl || '',
-      rkj_all_pdf_urls: Array.isArray(res.allPdfUrls) ? res.allPdfUrls.join(' | ') : '',
-      rkj_checked_at: res.checkedAt || '',
-      rkj_error: res.error || '',
+      เลขนิติบุคคล: norm.normalized,
+      ผลตรวจ: resultLabel,
+      ชื่อประกาศ: res.latestTitle || res.error || '',
+      ลิงก์: res.latestPdfUrl || '',
     };
   });
 }
@@ -188,7 +188,7 @@ function escapeCsvCell(val) {
 }
 
 /**
- * Write enriched rows to .xlsx or .csv (with UTF-8 BOM for Thai compatibility in Windows Excel).
+ * Write output rows to .csv (UTF-8 BOM for Thai Excel) or .xlsx.
  */
 export function writeOutputTable(outputPath, enrichedRows) {
   const dir = path.dirname(outputPath);
@@ -197,7 +197,7 @@ export function writeOutputTable(outputPath, enrichedRows) {
   const ext = path.extname(outputPath).toLowerCase();
 
   if (ext === '.csv') {
-    const headers = enrichedRows.length > 0 ? Object.keys(enrichedRows[0]) : RESULT_COLUMNS;
+    const headers = enrichedRows.length > 0 ? Object.keys(enrichedRows[0]) : SIMPLE_OUTPUT_COLUMNS;
     const lines = [
       headers.map(escapeCsvCell).join(','),
       ...enrichedRows.map((row) => headers.map((h) => escapeCsvCell(row[h])).join(',')),
@@ -208,7 +208,6 @@ export function writeOutputTable(outputPath, enrichedRows) {
 
   const worksheet = XLSX.utils.json_to_sheet(enrichedRows);
 
-  // Set readable column widths
   if (enrichedRows.length > 0) {
     const headers = Object.keys(enrichedRows[0]);
     worksheet['!cols'] = headers.map((h) => {
@@ -222,7 +221,7 @@ export function writeOutputTable(outputPath, enrichedRows) {
   }
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Ratchakitcha_Results');
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Results');
   XLSX.writeFile(workbook, outputPath);
   return outputPath;
 }

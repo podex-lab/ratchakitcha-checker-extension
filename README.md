@@ -1,68 +1,46 @@
-# Ratchakitcha Bankruptcy Checker (Headed Playwright CLI)
+# Ratchakitcha Checker
 
-เครื่องมือ CLI แบบ **Headed Playwright (Human-in-the-Loop)** สำหรับอ่านเลขทะเบียนนิติบุคคล (13 หลัก) จากไฟล์ `.csv`, `.xlsx`, `.xls` แล้วค้นหาประกาศหมวด **พิทักษ์ทรัพย์/ล้มละลาย คนไร้ความสามารถ ฯลฯ** บน https://ratchakitcha.soc.go.th/ และส่งออกผลลัพธ์เป็นไฟล์ Excel / CSV
+เครื่องมือเช็คเลขทะเบียนนิติบุคคล (13 หลัก) จากไฟล์ CSV บน https://ratchakitcha.soc.go.th/ (แท็บ **พิทักษ์ทรัพย์/ล้มละลาย คนไร้ความสามารถ ฯลฯ**)
 
-## หลักการทำงานเรื่อง Cloudflare (โปร่งใสและไม่บายพาส)
-- เปิดหน้าต่าง **Google Chrome / Microsoft Edge จริง** (`headless: false`) พร้อม persistent profile (`.browser-profile/`)
-- **ไม่มีการบายพาสหรือแก้ Cloudflare อัตโนมัติ** — หากพบหน้าตรวจสอบความปลอดภัยของ Cloudflare (ทั้งตอนเปิดครั้งแรกหรือระหว่างทาง) สคริปต์จะ **หยุดอัตโนมัติ (Auto-Pause)** และแจ้งให้คุณกดยืนยันเองในหน้าต่างเบราว์เซอร์ แล้วกด `Enter` ใน Terminal เพื่อทำต่อทันที
-- ค้นหาทีละรายการแบบเรียงลำดับพร้อมหน่วงเวลาสุภาพ (`--delay` + `--jitter`) และลบเลขซ้ำก่อนค้นหา
-- บันทึก **Checkpoint** หลังตรวจเสร็จทุกเลข หากกด `Ctrl+C` หรือต้องพักกลางคัน สามารถรันคำสั่งเดิมเพื่อทำต่อจากจุดที่ค้างได้ทันที
+## แนะนำ: ใช้งานผ่าน Chrome Extension (`extension/`) — ไม่ติดลูป Verify Human
+**ทำไม Playwright ถึงติดลูป Verify Human?**
+เมื่อ Playwright เปิด Chrome เอง ระบบเบราว์เซอร์จะติดธง automated browser ทำให้ Cloudflare Turnstile บน `ratchakitcha.soc.go.th` วนถาม "Verify you are human" ซ้ำแม้คนจะกดเอง
 
-## การติดตั้ง
+การใช้ **Chrome Extension บน Google Chrome ปกติของคุณ** ช่วยแก้ปัญหานี้ได้ตรงจุดโดยไม่ต้องบายพาสใด ๆ เพราะเป็นเบราว์เซอร์จริงของคุณเอง เมื่อผ่าน Cloudflare ตามปกติครั้งเดียวแล้ว Extension จะช่วยเช็คเลขทีละรายการบนแท็บเดิมให้ทันที
 
-ต้องมี Node.js 18+ และ Google Chrome (หรือ Microsoft Edge) ติดตั้งอยู่บนเครื่อง
+### วิธีติดตั้งและใช้งาน Chrome Extension (ใช้เวลา 10 วินาที)
+1. เปิด Google Chrome ปกติแล้วไปที่ `chrome://extensions/`
+2. เปิดสวิตช์ **Developer mode (โหมดนักพัฒนาซอฟต์แวร์)** ที่มุมขวาบน
+3. กด **Load unpacked (โหลดส่วนขยายที่แตกไฟล์แล้ว)** แล้วเลือกโฟลเดอร์:
+   ```text
+   d:\Hobbies\G-Forge\software\ratchakitcha-checker-extension\extension
+   ```
+4. เปิดเว็บ https://ratchakitcha.soc.go.th/ ในแท็บปกติ (กดผ่าน Cloudflare ครั้งเดียวตามปกติ)
+5. คลิกไอคอน **Ratchakitcha Checker** ด้านขวาบนเพื่อเปิด Side Panel:
+   - เลือกไฟล์ `.csv` ที่มีแค่เลขนิติบุคคลเรียงต่อกัน (ไม่ต้องมีหัวตารางก็ได้ เช่น [sample/sample-juristic-ids.csv](sample/sample-juristic-ids.csv)) หรือวางเลขตรง ๆ ลงกล่องข้อความ
+   - กด **เริ่มเช็ค** (หากระหว่างทาง Cloudflare ถามซ้ำ Extension จะหยุดให้อัตโนมัติ กดผ่านในหน้าเว็บแล้วกด **ทำต่อ**)
+   - กด **ดาวน์โหลดผลลัพธ์ (.csv)** เมื่อเสร็จ
 
-```powershell
-npm install
+### รูปแบบไฟล์ CSV
+**ไฟล์นำเข้า (ตัวอย่างง่าย ๆ มีแค่เลขเรียงลงมาได้เลย):**
+```csv
+0105546083874
+9999999999999
 ```
 
-## การใช้งาน
-
-### 1. ทดสอบรันกับไฟล์ตัวอย่าง
-```powershell
-npm start -- --input sample/sample-juristic-ids.csv
+**ไฟล์ผลลัพธ์ (4 คอลัมน์เรียบง่าย):**
+```csv
+เลขนิติบุคคล,ผลตรวจ,ชื่อประกาศ,ลิงก์
+0105546083874,พบ,ประกาศเจ้าพนักงานพิทักษ์ทรัพย์ เรื่อง คำสั่งพิทักษ์ทรัพย์เด็ดขาด ...,https://ratchakitcha.soc.go.th/documents/103013.pdf
+9999999999999,ไม่พบ,,
 ```
 
-### 2. รันกับไฟล์ Excel / CSV จริง
-```powershell
-npm start -- --input "C:\path\to\companies.xlsx" --column "เลขทะเบียนนิติบุคคล" --output "output/result.xlsx" --delay 4000
-```
+---
 
-### ตัวเลือกคำสั่งทั้งหมด
-
-| Option | คำอธิบาย | ค่าเริ่มต้น |
-| --- | --- | --- |
-| `-i, --input <path>` | ไฟล์ต้นฉบับ `.csv`, `.xlsx`, `.xls` (จำเป็น) | - |
-| `-o, --output <path>` | ไฟล์ผลลัพธ์ `.xlsx` หรือ `.csv` | `<input>_checked.xlsx` |
-| `-c, --column <name>` | ชื่อคอลัมน์เลขนิติบุคคล | ตรวจจับอัตโนมัติ |
-| `-s, --sheet <name>` | ชื่อชีตใน Excel | ชีตแรก |
-| `--delay <ms>` | หน่วงเวลาขั้นต่ำต่อรายการ (ms) | `3500` |
-| `--jitter <ms>` | สุ่มบวกเวลาเพิ่ม 0..jitter (ms) | `1500` |
-| `--checkpoint <path>` | ไฟล์เก็บสถานะ Pause/Resume | `<output>.checkpoint.json` |
-| `--profile <path>` | โฟลเดอร์เก็บ Profile เบราว์เซอร์ | `./.browser-profile` |
-| `--channel <chrome\|msedge>` | เลือกเบราว์เซอร์ | `chrome` (fallback `msedge`) |
-| `--limit <n>` | จำกัดจำนวนเลขที่จะตรวจในรอบนี้ | ไม่จำกัด |
-| `--recheck-errors` | ตรวจซ้ำเฉพาะเลขที่เคย `ERROR` | ปิด |
-
-## คอลัมน์ผลลัพธ์ที่เพิ่มให้ในไฟล์ส่งออก
-- `rkj_juristic_id_normalized`: เลขนิติบุคคล 13 หลักที่ทำความสะอาดแล้ว (เติมเลข `0` นำหน้าให้อัตโนมัติกรณี Excel ตัดเลข 0 นำหน้าจนเหลือ 12 หลัก)
-- `rkj_status`: `FOUND`, `NOT_FOUND`, `INVALID_ID`, `ERROR`, `PENDING`
-- `rkj_bankruptcy_flag`:
-  - `YES` = พบประกาศพิทักษ์ทรัพย์/ล้มละลาย/ฟื้นฟูกิจการ/ประนอมหนี้
-  - `CLEARED` = พบเฉพาะประกาศปลดจากล้มละลาย/ยกเลิกการล้มละลาย/ถอนคำสั่งพิทักษ์ทรัพย์
-  - `OTHER_NOTICE` = พบประกาศอื่นในหมวด ง
-  - `NO` = ไม่พบประกาศ
-- `rkj_category_summary`: สรุปประเภทประกาศที่พบ
-- `rkj_total_matches`: จำนวนประกาศที่พบทั้งหมด
-- `rkj_latest_title`: ชื่อเรื่องประกาศล่าสุด
-- `rkj_latest_date`: วันที่ประกาศล่าสุด
-- `rkj_latest_ref`: เล่ม / ตอน / หน้า
-- `rkj_latest_pdf_url`: ลิงก์ PDF เอกสารล่าสุด
-- `rkj_all_pdf_urls`: ลิงก์ PDF ทั้งหมดในหน้าแรก (คั่นด้วย ` | `)
-- `rkj_checked_at`: เวลาที่ตรวจสอบ (ISO 8601)
-- `rkj_error`: รายละเอียดข้อผิดพลาด (ถ้ามี)
-
-## การรัน Unit Tests
+## รัน Unit Tests
 ```powershell
 npm test
 ```
+
+## โหมด CLI (Playwright เดิมใน `src/`)
+เก็บไว้ในโฟลเดอร์ `src/` สำหรับอ้างอิงหรือใช้งานแบบ CLI (หมายเหตุ: โหมด Playwright มีข้อจำกัดที่ Cloudflare Turnstile อาจวนถาม verify human บนหน้าเว็บนี้ จึงแนะนำให้ใช้ `extension/` บน Chrome ปกติเป็นหลัก)

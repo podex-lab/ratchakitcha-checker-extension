@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ratchakitcha Checker</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --primary: #7f1d1d;
+        --primary-hover: #991b1b;
+        --ok: #15803d;
+        --warn-bg: #fef9c3;
+        --warn-border: #eab308;
+        --warn-text: #854d0e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 14px;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 13px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        color: var(--primary);
+      }
+      .sub {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      input[type='file'] {
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      textarea {
+        width: 100%;
+        height: 100px;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        resize: vertical;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      .row input[type='number'] {
+        width: 80px;
+        padding: 5px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+      }
+      button {
+        padding: 8px 12px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: #fff;
+        flex: 1;
+      }
+      .btn-primary:hover {
+        background: var(--primary-hover);
+      }
+      .btn-secondary {
+        background: #e2e8f0;
+        color: var(--text);
+      }
+      .btn-success {
+        background: var(--ok);
+        color: #fff;
+        width: 100%;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .status-box {
+        padding: 10px;
+        border-radius: 6px;
+        background: #f1f5f9;
+        border: 1px solid var(--border);
+        margin-bottom: 10px;
+        line-height: 1.45;
+      }
+      .status-box.warn {
+        background: var(--warn-bg);
+        border-color: var(--warn-border);
+        color: var(--warn-text);
+        font-weight: 600;
+      }
+      .stats {
+        display: flex;
+        gap: 10px;
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      .stat-pill {
+        background: #f1f5f9;
+        padding: 4px 8px;
+        border-radius: 999px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--border);
+        padding: 6px 4px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .tag-found {
+        color: #b91c1c;
+        font-weight: 700;
+      }
+      .tag-notfound {
+        color: #15803d;
+        font-weight: 600;
+      }
+      .tag-err {
+        color: #b45309;
+        font-weight: 600;
+      }
+      .table-wrap {
+        max-height: 280px;
+        overflow-y: auto;
+      }
+      a {
+        color: #1d4ed8;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Ratchakitcha Checker</h1>
+    <p class="sub">
+      เปิดหน้า <b>ratchakitcha.soc.go.th</b> ในแท็บนี้ก่อน แล้วใส่ไฟล์ CSV (เลขนิติบุคคลเรียงลงมาได้เลย ไม่ต้องมีหัวตาราง)
+    </p>
+
+    <div class="card">
+      <label for="csvFile">1. เลือกไฟล์ CSV (หรือวางเลขต่อกันด้านล่าง)</label>
+      <input type="file" id="csvFile" accept=".csv,.txt" />
+      <textarea
+        id="idInput"
+        placeholder="0105546083874&#10;9999999999999"
+      ></textarea>
+      <div class="row">
+        <span style="font-size: 12px; color: var(--muted)">หน่วงเวลา (วิ):</span>
+        <input type="number" id="delaySec" value="3.5" min="1.5" step="0.5" />
+        <span id="idCount" style="font-size: 12px; color: var(--muted); margin-left: auto">0 เลข</span>
+      </div>
+      <div class="row">
+        <button id="btnStart" class="btn-primary">เริ่มเช็ค</button>
+        <button id="btnResume" class="btn-primary" style="display: none">ทำต่อ</button>
+        <button id="btnPause" class="btn-secondary" style="display: none">หยุดพัก</button>
+        <button id="btnReset" class="btn-secondary">ล้าง</button>
+      </div>
+    </div>
+
+    <div id="statusBox" class="status-box">พร้อมใช้งาน</div>
+
+    <div class="card">
+      <div class="stats">
+        <span class="stat-pill">ตรวจแล้ว: <b id="statDone">0</b>/<b id="statTotal">0</b></span>
+        <span class="stat-pill">พบ: <b id="statFound" style="color: #b91c1c">0</b></span>
+        <span class="stat-pill">ไม่พบ: <b id="statNotFound" style="color: #15803d">0</b></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>เลขนิติบุคคล</th>
+              <th>ผล</th>
+              <th>ประกาศ</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top: 10px">
+        <button id="btnExport" class="btn-success" disabled>ดาวน์โหลดผลลัพธ์ (.csv)</button>
+      </div>
+    </div>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

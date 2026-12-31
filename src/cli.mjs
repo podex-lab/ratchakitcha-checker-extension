@@ -117,7 +117,7 @@ function sleep(ms) {
 
 function computeDefaultOutput(inputPath) {
   const parsed = path.parse(path.resolve(inputPath));
-  return path.join(parsed.dir, `${parsed.name}_checked.xlsx`);
+  return path.join(parsed.dir, `${parsed.name}_checked.csv`);
 }
 
 async function main() {
@@ -250,14 +250,11 @@ async function main() {
     writeOutputTable(outputPath, enriched);
     saveCheckpoint(checkpointPath, checkpoint);
 
-    const stats = enriched.reduce(
-      (acc, r) => {
-        acc[r.rkj_bankruptcy_flag || r.rkj_status || 'PENDING'] =
-          (acc[r.rkj_bankruptcy_flag || r.rkj_status || 'PENDING'] || 0) + 1;
-        return acc;
-      },
-      {}
-    );
+    const stats = enriched.reduce((acc, r) => {
+      const key = r['ผลตรวจ'] || 'ยังไม่ตรวจ';
+      acc[key] = (acc[key] || 0) + 1;
+      return acc;
+    }, {});
 
     console.log('\n==================== สรุปผลการทำงาน ====================');
     console.log(`ไฟล์ผลลัพธ์:   ${outputPath}`);

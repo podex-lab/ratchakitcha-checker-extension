@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Ratchakitcha Checker",
+  "version": "1.0.0",
+  "description": "เช็คเลขทะเบียนนิติบุคคลจากไฟล์ CSV บนหน้า ratchakitcha.soc.go.th (แท็บพิทักษ์ทรัพย์/ล้มละลาย) ในเบราว์เซอร์ Chrome จริง",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://ratchakitcha.soc.go.th/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "เปิด Ratchakitcha Checker"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}
