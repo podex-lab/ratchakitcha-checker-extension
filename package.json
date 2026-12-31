@@ -1,0 +1,15 @@
+{
+  "name": "ratchakitcha-checker-extension",
+  "version": "1.0.0",
+  "description": "Headed Playwright CLI tool (human-in-the-loop) to batch-check Thai juristic person IDs from CSV/Excel against ratchakitcha.soc.go.th bankruptcy/receivership announcements.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/cli.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.52.0",
+    "xlsx": "^0.18.5"
+  }
+}

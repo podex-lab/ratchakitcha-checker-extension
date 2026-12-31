@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Persistent browser session / profile (never commit cookies or local session data)
+.browser-profile/
+
+# Local run outputs and checkpoints
+output/
+*.checkpoint.json
+*_checked.xlsx
+*_checked.csv
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
