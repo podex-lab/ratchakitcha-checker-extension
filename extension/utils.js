@@ -19,8 +19,9 @@ function sanitizeRawText(text) {
 }
 
 /**
- * Normalize a single candidate string into a searchable ID (13 digits, preserving
- * standard hyphen format like 5-4808-90001-42-9 if the input had hyphens).
+ * Normalize a single candidate string into 13 contiguous Arabic digits.
+ * ratchakitcha.soc.go.th indexes both juristic IDs and personal IDs without hyphens
+ * (e.g. "๑-๕๗๙๙-๐๐๓๔๓-๕๕-๑" -> "1579900343551").
  */
 function normalizeCandidate(candidate) {
   const trimmed = String(candidate || '')
@@ -35,8 +36,7 @@ function normalizeCandidate(candidate) {
   const digits = trimmed.replace(/[\s\-_]/g, '');
 
   if (/^\d{13}$/.test(digits)) {
-    const value = hasDash ? trimmed.replace(/\s+/g, '') : digits;
-    return { key: digits, value };
+    return { key: digits, value: digits };
   }
 
   if (!hasDash && /^\d{12}$/.test(digits)) {

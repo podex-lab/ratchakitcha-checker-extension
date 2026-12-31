@@ -62,11 +62,13 @@ async function findRatchakitchaTab(preferredTabId = null) {
 
 /**
  * Injected function: inspect current page for Cloudflare challenge or submit a search query.
+ * Strictly targets Ratchakitcha's real search form (never WordPress header ?s= search).
  */
-function injectedSubmitQuery(juristicId) {
+async function injectedSubmitQuery(juristicId) {
   const title = document.title || '';
   const bodyText = document.body?.innerText || '';
   const url = location.href;
+  const pathname = location.pathname;
 
   const isCf =
     /__cf_chl_/i.test(url) ||
@@ -80,18 +82,28 @@ function injectedSubmitQuery(juristicId) {
     return { ok: false, cloudflare: true };
   }
 
+  // If accidentally on WordPress ?s= search page or another subpage, ask background to go to homepage
+  if (location.search.includes('s=') && !pathname.includes('/search-result')) {
+    return { ok: false, needHomepage: true };
+  }
+
   // Case 1: Already on /search-result
-  if (url.includes('/search-result')) {
-    const input =
-      document.querySelector('input[placeholder*="กรอกข้อมูล"]') ||
-      document.querySelector('input[type="text"], input[type="search"]');
+  if (pathname.includes('/search-result')) {
+    const inputs = Array.from(document.querySelectorAll('input'));
+    const input = inputs.find((el) => {
+      if (el.closest('header, nav, footer, [role="contentinfo"]')) return false;
+      if (el.name === 's') return false;
+      const ph = el.getAttribute('placeholder') || '';
+      return ph.includes('กรอกข้อมูล');
+    });
 
     if (!input) {
-      return { ok: false, error: 'ไม่พบช่องกรอกคำค้นหาในหน้า /search-result' };
+      return { ok: false, needHomepage: true };
     }
 
     // Ensure "ค้นหาเนื้อความ" is selected
-    const selects = Array.from(document.querySelectorAll('select'));
+    const form = input.closest('form') || document;
+    const selects = Array.from(form.querySelectorAll('select'));
     for (const sel of selects) {
       const opt = Array.from(sel.options).find((o) =>
         (o.textContent || '').includes('ค้นหาเนื้อความ')
@@ -103,7 +115,7 @@ function injectedSubmitQuery(juristicId) {
     }
 
     // Ensure bankruptcy checkbox is checked
-    const checkboxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
+    const checkboxes = Array.from(form.querySelectorAll('input[type="checkbox"]'));
     for (const cb of checkboxes) {
       const labelText =
         cb.closest('label')?.textContent ||
@@ -123,15 +135,21 @@ function injectedSubmitQuery(juristicId) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
 
-    // Click top search button (the button inside the same form header as the input)
-    const form = input.closest('form');
-    const buttons = form
-      ? Array.from(form.querySelectorAll('button, input[type="submit"]'))
-      : Array.from(document.querySelectorAll('button'));
+    // Find top search submit button (same form, outside filter tabpanel, not a query chip)
+    const buttons = Array.from(form.querySelectorAll('button, input[type="submit"]')).filter(
+      (b) => {
+        if (b.closest('header, nav, footer, [role="tabpanel"]')) return false;
+        const txt = (b.textContent || b.value || '').trim();
+        // Exclude active-query chip buttons (which contain Thai/Arabic digits)
+        if (/^[0-9๐-๙\-]+$/.test(txt)) return false;
+        return true;
+      }
+    );
+
     const searchBtn =
       buttons.find((b) => {
         const txt = (b.textContent || b.value || '').trim();
-        return txt === 'ค้นหา' || b.type === 'submit' || b.querySelector('i.fa-search, svg');
+        return txt === 'ค้นหา' || b.type === 'submit' || Boolean(b.querySelector('i, svg'));
       }) || buttons[0];
 
     if (!searchBtn) {
@@ -146,25 +164,47 @@ function injectedSubmitQuery(juristicId) {
   const closePopup = document.querySelector('a.close-popup');
   if (closePopup && closePopup.offsetParent !== null) {
     closePopup.click();
+    await new Promise((r) => setTimeout(r, 200));
   }
 
-  const tabs = Array.from(document.querySelectorAll('[role="tab"], a, button, li'));
-  const targetTab = tabs.find((el) => {
-    const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-    return t.includes('พิทักษ์ทรัพย์/ล้มละลาย') && t.length < 80;
+  // Strictly match the [role="tab"] element itself (NOT its parent <li>)
+  const roleTabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const targetTab =
+    roleTabs.find((el) => (el.textContent || '').includes('พิทักษ์ทรัพย์/ล้มละลาย')) ||
+    Array.from(document.querySelectorAll('button, a')).find((el) => {
+      if (el.closest('header, nav, footer')) return false;
+      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      return t.includes('พิทักษ์ทรัพย์/ล้มละลาย') && t.length < 80;
+    });
+
+  if (!targetTab) {
+    return { ok: false, needHomepage: true };
+  }
+
+  targetTab.scrollIntoView({ block: 'center' });
+  targetTab.click();
+  await new Promise((r) => setTimeout(r, 300));
+
+  // Find the input strictly inside the bankruptcy tabpanel (never header WordPress ?s= box)
+  const tabId = targetTab.id;
+  const controlledId = targetTab.getAttribute('aria-controls');
+  let panel =
+    (controlledId && document.getElementById(controlledId)) ||
+    (tabId && document.querySelector(`[role="tabpanel"][aria-labelledby="${tabId}"]`)) ||
+    Array.from(document.querySelectorAll('[role="tabpanel"]')).find(
+      (p) => p.offsetParent !== null && (p.innerText || '').includes('ประเภท ง')
+    );
+
+  const searchRoot = panel || document;
+  const targetInput = Array.from(searchRoot.querySelectorAll('input')).find((el) => {
+    if (el.closest('header, nav, footer')) return false;
+    if (el.name === 's') return false;
+    const ph = el.getAttribute('placeholder') || '';
+    return ph.includes('เลขทะเบียนนิติบุคคล') || ph.includes('เลขประจำตัวประชาชน');
   });
 
-  if (targetTab) {
-    targetTab.click();
-  }
-
-  const inputs = Array.from(document.querySelectorAll('input[placeholder]'));
-  const targetInput =
-    inputs.find((el) => (el.placeholder || '').includes('เลขทะเบียนนิติบุคคล')) ||
-    inputs.find((el) => el.offsetParent !== null);
-
   if (!targetInput) {
-    return { ok: false, error: 'ไม่พบช่องกรอกเลขนิติบุคคลในหน้าแรก' };
+    return { ok: false, error: 'ไม่พบช่องกรอกเลขในแท็บพิทักษ์ทรัพย์/ล้มละลาย' };
   }
 
   targetInput.focus();
@@ -172,7 +212,7 @@ function injectedSubmitQuery(juristicId) {
   targetInput.dispatchEvent(new Event('input', { bubbles: true }));
   targetInput.dispatchEvent(new Event('change', { bubbles: true }));
 
-  const panelForm = targetInput.closest('form') || targetInput.parentElement?.parentElement;
+  const panelForm = targetInput.closest('form') || panel;
   const panelButtons = panelForm
     ? Array.from(panelForm.querySelectorAll('button, input[type="submit"]'))
     : [];
@@ -332,6 +372,12 @@ async function runQueueLoop() {
           message: 'พบหน้าตรวจสอบ Cloudflare กรุณากดยืนยันในหน้าเว็บให้ผ่าน แล้วกด "ทำต่อ"',
         });
         break;
+      }
+
+      if (submitRes?.needHomepage) {
+        await chrome.tabs.update(tab.id, { url: BASE_URL });
+        await sleep(2500);
+        continue;
       }
 
       if (!submitRes?.ok) {
